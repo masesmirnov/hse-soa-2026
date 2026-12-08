@@ -1,0 +1,5 @@
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+grpcio==1.86.0
+protobuf==7.36.2
+asyncpg==0.32.0

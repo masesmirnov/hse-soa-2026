@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package flight.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Все методы требуют metadata x-api-key, иначе UNAUTHENTICATED.
+// Во всех методах id, flight_id и booking_id не в формате UUID дают INVALID_ARGUMENT.
+service FlightService {
+  // Рейсы в статусе SCHEDULED по маршруту и, если задана, дате вылета.
+  // Из departure_date берётся только дата по UTC.
+  // INVALID_ARGUMENT: origin или destination не IATA-код из трёх заглавных букв.
+  rpc SearchFlights(SearchFlightsRequest) returns (SearchFlightsResponse);
+
+  // NOT_FOUND: рейса нет.
+  rpc GetFlight(GetFlightRequest) returns (Flight);
+
+  // Атомарно уменьшает available_seats и создаёт резервацию. Повторный вызов
+  // с тем же booking_id возвращает уже созданную резервацию.
+  // INVALID_ARGUMENT: seat_count <= 0.
+  // NOT_FOUND: рейса нет.
+  // FAILED_PRECONDITION: рейс не в статусе SCHEDULED.
+  // RESOURCE_EXHAUSTED: свободных мест меньше seat_count.
+  // ALREADY_EXISTS: booking_id уже зарезервирован на другом рейсе или на другое число мест.
+  rpc ReserveSeats(ReserveSeatsRequest) returns (SeatReservation);
+
+  // Возвращает места активной резервации и переводит её в RELEASED.
+  // Повторный вызов возвращает резервацию без изменений.
+  // NOT_FOUND: резервации для booking_id нет.
+  rpc ReleaseReservation(ReleaseReservationRequest) returns (SeatReservation);
+
+  // Меняет цену или статус рейса. Передаются только меняемые поля.
+  // NOT_FOUND: рейса нет.
+  // INVALID_ARGUMENT: цена вне 1..999999999999 копеек или статус UNSPECIFIED.
+  rpc UpdateFlight(UpdateFlightRequest) returns (Flight);
+}
+
+enum FlightStatus {
+  FLIGHT_STATUS_UNSPECIFIED = 0;
+  FLIGHT_STATUS_SCHEDULED = 1;
+  FLIGHT_STATUS_DEPARTED = 2;
+  FLIGHT_STATUS_CANCELLED = 3;
+  FLIGHT_STATUS_COMPLETED = 4;
+}
+
+enum ReservationStatus {
+  RESERVATION_STATUS_UNSPECIFIED = 0;
+  RESERVATION_STATUS_ACTIVE = 1;
+  RESERVATION_STATUS_RELEASED = 2;
+  RESERVATION_STATUS_EXPIRED = 3;
+}
+
+message Flight {
+  string id = 1;
+  string flight_number = 2;
+  string airline_code = 3;
+  string airline_name = 4;
+  string origin = 5;
+  string destination = 6;
+  google.protobuf.Timestamp departure_time = 7;
+  google.protobuf.Timestamp arrival_time = 8;
+  int32 total_seats = 9;
+  int32 available_seats = 10;
+  int64 price_kopecks = 11;
+  FlightStatus status = 12;
+}
+
+message SearchFlightsRequest {
+  string origin = 1;
+  string destination = 2;
+  google.protobuf.Timestamp departure_date = 3;
+}
+
+message SearchFlightsResponse {
+  repeated Flight flights = 1;
+}
+
+message GetFlightRequest {
+  string id = 1;
+}
+
+message ReserveSeatsRequest {
+  string flight_id = 1;
+  int32 seat_count = 2;
+  string booking_id = 3;
+}
+
+message SeatReservation {
+  string id = 1;
+  string flight_id = 2;
+  string booking_id = 3;
+  int32 seat_count = 4;
+  ReservationStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ReleaseReservationRequest {
+  string booking_id = 1;
+}
+
+message UpdateFlightRequest {
+  string id = 1;
+  optional int64 price_kopecks = 2;
+  optional FlightStatus status = 3;
+}
