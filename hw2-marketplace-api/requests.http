@@ -1,0 +1,111 @@
+@base = http://localhost:8080
+
+### Вход админа (заводится при старте из ADMIN_EMAIL и ADMIN_PASSWORD)
+# @name admin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@marketplace.local", "password": "admin-password"}
+
+### Регистрация продавца
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"email": "seller@example.com", "password": "seller-password", "role": "SELLER"}
+
+### Вход продавца
+# @name seller
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "seller@example.com", "password": "seller-password"}
+
+### Регистрация покупателя
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"email": "buyer@example.com", "password": "buyer-password", "role": "USER"}
+
+### Вход покупателя
+# @name buyer
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "buyer@example.com", "password": "buyer-password"}
+
+### Новый access токен по refresh токену
+POST {{base}}/auth/refresh
+Content-Type: application/json
+
+{"refresh_token": "{{buyer.response.body.refresh_token}}"}
+
+### Продавец создаёт товар
+# @name product
+POST {{base}}/products
+Authorization: Bearer {{seller.response.body.access_token}}
+Content-Type: application/json
+
+{"name": "Чайник", "description": "Стальной, 1.7 л", "price": 1999.99, "stock": 10, "category": "kitchen", "status": "ACTIVE"}
+
+### Невалидный товар: VALIDATION_ERROR со списком полей
+POST {{base}}/products
+Authorization: Bearer {{seller.response.body.access_token}}
+Content-Type: application/json
+
+{"name": "", "price": 0, "stock": -1, "category": "kitchen", "status": "ACTIVE"}
+
+### Страница товаров с фильтром
+GET {{base}}/products?page=0&size=20&status=ACTIVE&category=kitchen
+Authorization: Bearer {{buyer.response.body.access_token}}
+
+### Товар по ID
+GET {{base}}/products/{{product.response.body.id}}
+Authorization: Bearer {{buyer.response.body.access_token}}
+
+### Обновление товара
+PUT {{base}}/products/{{product.response.body.id}}
+Authorization: Bearer {{seller.response.body.access_token}}
+Content-Type: application/json
+
+{"name": "Чайник", "description": "Стальной, 1.7 л", "price": 2100, "stock": 10, "category": "kitchen", "status": "ACTIVE"}
+
+### Промокод на 10% от 1000
+POST {{base}}/promo-codes
+Authorization: Bearer {{seller.response.body.access_token}}
+Content-Type: application/json
+
+{"code": "SALE_10", "discount_type": "PERCENTAGE", "discount_value": 10, "min_order_amount": 1000, "max_uses": 100, "valid_from": "2026-01-01T00:00:00Z", "valid_until": "2027-12-31T23:59:59Z"}
+
+### Покупатель создаёт заказ с промокодом
+# @name order
+POST {{base}}/orders
+Authorization: Bearer {{buyer.response.body.access_token}}
+Content-Type: application/json
+
+{"items": [{"product_id": "{{product.response.body.id}}", "quantity": 2}], "promo_code": "SALE_10"}
+
+### Второй заказ сразу: ORDER_LIMIT_EXCEEDED
+POST {{base}}/orders
+Authorization: Bearer {{buyer.response.body.access_token}}
+Content-Type: application/json
+
+{"items": [{"product_id": "{{product.response.body.id}}", "quantity": 1}]}
+
+### Заказ по ID
+GET {{base}}/orders/{{order.response.body.id}}
+Authorization: Bearer {{buyer.response.body.access_token}}
+
+### Замена позиций заказа
+PUT {{base}}/orders/{{order.response.body.id}}
+Authorization: Bearer {{buyer.response.body.access_token}}
+Content-Type: application/json
+
+{"items": [{"product_id": "{{product.response.body.id}}", "quantity": 1}]}
+
+### Отмена заказа
+POST {{base}}/orders/{{order.response.body.id}}/cancel
+Authorization: Bearer {{buyer.response.body.access_token}}
+
+### Архивация товара
+DELETE {{base}}/products/{{product.response.body.id}}
+Authorization: Bearer {{seller.response.body.access_token}}

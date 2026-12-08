@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: marketplace
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketplace -d marketplace"]
+      interval: 2s
+      retries: 30
+
+  flyway:
+    image: flyway/flyway:13.13
+    command: -url=jdbc:postgresql://postgres:5432/marketplace -user=marketplace -password=marketplace -locations=filesystem:/flyway/migrations migrate
+    volumes:
+      - ./db/migration:/flyway/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+asyncpg://marketplace:marketplace@postgres:5432/marketplace
+      JWT_SECRET: local-development-secret-change-me-32b
+      ACCESS_TOKEN_TTL_MINUTES: 15
+      REFRESH_TOKEN_TTL_DAYS: 7
+      ORDER_RATE_LIMIT_MINUTES: 1
+      ADMIN_EMAIL: admin@marketplace.local
+      ADMIN_PASSWORD: admin-password
+    ports:
+      - "8080:8080"
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
