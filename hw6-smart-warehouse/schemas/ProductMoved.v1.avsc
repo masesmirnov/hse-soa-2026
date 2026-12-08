@@ -1,0 +1,39 @@
+{
+  "type": "record",
+  "name": "ProductMoved",
+  "namespace": "warehouse.events",
+  "doc": "Перемещение товара между зонами",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в UTC"
+    },
+    {
+      "name": "product_id",
+      "type": "string"
+    },
+    {
+      "name": "from_zone_id",
+      "type": "string"
+    },
+    {
+      "name": "to_zone_id",
+      "type": "string"
+    },
+    {
+      "name": "quantity",
+      "type": "int"
+    }
+  ]
+}

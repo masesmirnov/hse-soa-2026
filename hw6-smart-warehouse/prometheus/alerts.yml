@@ -1,0 +1,17 @@
+groups:
+  - name: warehouse-consumer
+    rules:
+      - alert: ConsumerLagHigh
+        expr: sum(max by (partition) (consumer_lag) or max by (partition) (kafka_consumergroup_lag{consumergroup="warehouse-state-consumer", topic="warehouse-events"})) > 100
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Consumer отстаёт от топика warehouse-events на {{ $value }} сообщений"
+      - alert: ConsumerDown
+        expr: up{job="warehouse-consumer"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus не может получить метрики consumer"

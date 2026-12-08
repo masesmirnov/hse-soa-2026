@@ -1,0 +1,93 @@
+{
+  "uid": "warehouse-consumer",
+  "title": "Склад: consumer",
+  "tags": ["warehouse"],
+  "timezone": "utc",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "refresh": "5s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Consumer lag по партициям",
+      "description": "Последний offset топика минус закоммиченный offset группы warehouse-state-consumer. Метрика consumer_lag самого consumer, а пока он не отдаёт метрики, kafka_consumergroup_lag из kafka-exporter. Пунктир это порог алерта ConsumerLagHigh для суммы по партициям.",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "max by (partition) (consumer_lag) or max by (partition) (kafka_consumergroup_lag{consumergroup=\"warehouse-state-consumer\", topic=\"warehouse-events\"})", "legendFormat": "партиция {{partition}}"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never", "thresholdsStyle": {"mode": "dashed"}},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "#52514e", "value": 100}]}
+        },
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "партиция 0"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#2a78d6"}}]},
+          {"matcher": {"id": "byName", "options": "партиция 1"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#eb6834"}}]},
+          {"matcher": {"id": "byName", "options": "партиция 2"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#1baf7a"}}]}
+        ]
+      },
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Обработано событий в секунду",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "sum(rate(events_processed_total[30s]))", "legendFormat": "события в секунду"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "min": 0,
+          "color": {"mode": "fixed", "fixedColor": "#2a78d6"},
+          "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never"}
+        },
+        "overrides": []
+      },
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Ошибки записи в Cassandra за минуту",
+      "gridPos": {"x": 0, "y": 9, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "increase(cassandra_write_errors_total[1m])", "legendFormat": "ошибки"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {"mode": "fixed", "fixedColor": "#2a78d6"},
+          "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 100, "showPoints": "never"}
+        },
+        "overrides": []
+      },
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Время обработки события, p95",
+      "gridPos": {"x": 12, "y": 9, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "histogram_quantile(0.95, sum(rate(event_processing_duration_seconds_bucket[1m])) by (le))", "legendFormat": "p95"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {"mode": "fixed", "fixedColor": "#2a78d6"},
+          "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never"}
+        },
+        "overrides": []
+      },
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}}
+    }
+  ]
+}

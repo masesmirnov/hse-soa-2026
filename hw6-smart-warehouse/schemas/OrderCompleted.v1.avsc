@@ -1,0 +1,27 @@
+{
+  "type": "record",
+  "name": "OrderCompleted",
+  "namespace": "warehouse.events",
+  "doc": "Заказ отгружен, резерв списывается",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в UTC"
+    },
+    {
+      "name": "order_id",
+      "type": "string"
+    }
+  ]
+}

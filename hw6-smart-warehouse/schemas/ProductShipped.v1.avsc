@@ -1,0 +1,35 @@
+{
+  "type": "record",
+  "name": "ProductShipped",
+  "namespace": "warehouse.events",
+  "doc": "Отгрузка товара из зоны",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в UTC"
+    },
+    {
+      "name": "product_id",
+      "type": "string"
+    },
+    {
+      "name": "zone_id",
+      "type": "string"
+    },
+    {
+      "name": "quantity",
+      "type": "int"
+    }
+  ]
+}

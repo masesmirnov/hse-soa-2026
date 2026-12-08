@@ -1,0 +1,44 @@
+{
+  "type": "record",
+  "name": "ProductReceived",
+  "namespace": "warehouse.events",
+  "doc": "Приёмка товара в зону",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в UTC"
+    },
+    {
+      "name": "product_id",
+      "type": "string"
+    },
+    {
+      "name": "zone_id",
+      "type": "string"
+    },
+    {
+      "name": "quantity",
+      "type": "int"
+    },
+    {
+      "name": "supplier_id",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Поставщик, появился во второй версии"
+    }
+  ]
+}

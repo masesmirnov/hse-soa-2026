@@ -1,0 +1,35 @@
+{
+  "type": "record",
+  "name": "InventoryCounted",
+  "namespace": "warehouse.events",
+  "doc": "Инвентаризация: фактический доступный остаток в зоне",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Время события в UTC"
+    },
+    {
+      "name": "product_id",
+      "type": "string"
+    },
+    {
+      "name": "zone_id",
+      "type": "string"
+    },
+    {
+      "name": "counted_quantity",
+      "type": "int"
+    }
+  ]
+}
