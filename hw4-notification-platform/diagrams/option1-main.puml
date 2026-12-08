@@ -1,0 +1,39 @@
+@startuml option1-main
+title Вариант 1. Основной сценарий: push доставлен
+
+participant "Сервис переводов" as transfers
+participant "Notification API" as api
+queue "Kafka" as kafka
+participant "Delivery Orchestrator" as orchestrator
+database "Delivery DB" as db
+participant "Preference Service" as preferences
+participant "Outbox Relay" as relay
+participant "Push Adapter" as push
+participant "Push-провайдер" as fcm
+actor "Приложение клиента" as app
+participant "Receipt Collector" as receipts
+
+transfers -> api : POST /notifications\nsource = transfers, Idempotency-Key: 42
+api -> kafka : notifications.transactional\nkey = user_id, acks=all
+api --> transfers : 202 Accepted
+kafka -> orchestrator : уведомление
+orchestrator -> preferences : каналы пользователя
+preferences --> orchestrator : push, затем SMS
+orchestrator -> db : одна транзакция:\nуведомление ON CONFLICT (source, key) DO NOTHING,\nпопытка 1 (push), дедлайн +10 с, команда в outbox
+orchestrator -> kafka : commit offset
+relay -> db : команды из outbox, SKIP LOCKED
+relay -> kafka : delivery.push.transactional, acks=all
+relay -> db : команда опубликована
+kafka -> push : команда
+push -> fcm : data-сообщение, collapse_key = notification_id
+push -> kafka : delivery.receipts.transactional, результат SENT
+kafka -> orchestrator : результат отправки
+orchestrator -> db : попытка 1 SENT
+fcm -> app : push
+app -> receipts : push показан
+receipts -> kafka : delivery.receipts.transactional
+kafka -> orchestrator : квитанция
+orchestrator -> db : одна транзакция: попытка и уведомление DELIVERED,\nдедлайн удалён, статус в outbox
+relay -> kafka : notifications.status
+kafka -> transfers : уведомление доставлено
+@enduml

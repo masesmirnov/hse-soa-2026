@@ -1,0 +1,28 @@
+@startuml option2-main
+title Вариант 2. Основной сценарий: push доставлен
+
+participant "Сервис переводов" as transfers
+participant "Notification API" as api
+participant "Temporal Server" as temporal
+participant "Delivery Worker" as worker
+participant "Preference Service" as preferences
+participant "Push-провайдер" as fcm
+actor "Приложение клиента" as app
+participant "Receipt Collector" as receipts
+
+transfers -> api : POST /notifications\nsource = transfers, Idempotency-Key: 42
+api -> temporal : StartWorkflow id = transfers:42,\ntask queue transactional, REJECT_DUPLICATE
+note right of temporal : повторный старт с тем же id отклоняется,\nпока история хранится в namespace (retention 7 дней)
+temporal --> api : запущен
+api --> transfers : 202 Accepted
+temporal -> worker : задача workflow
+worker -> preferences : activity: каналы пользователя
+preferences --> worker : push, затем SMS
+worker -> fcm : activity: data-сообщение push
+fcm -> app : push
+worker -> temporal : ждать signal delivered, таймер 10 с
+app -> receipts : push показан
+receipts -> temporal : SignalWorkflow transfers:42 delivered
+temporal -> worker : signal
+worker -> temporal : workflow завершён, DELIVERED, статус источнику
+@enduml

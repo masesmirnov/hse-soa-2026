@@ -1,0 +1,35 @@
+@startuml option1-failover
+title Вариант 1. Failover: push не подтвердился, уходит SMS
+
+participant "Failover Scheduler" as scheduler
+database "Delivery DB" as db
+participant "Outbox Relay" as relay
+queue "Kafka" as kafka
+participant "SMS Adapter" as sms
+participant "SMS-провайдер A" as smsA
+participant "SMS-провайдер B" as smsB
+participant "Receipt Collector" as receipts
+participant "Delivery Orchestrator" as orchestrator
+actor "Клиент" as client
+
+note over db : push отправлен, попытка 1 в статусе SENT, дедлайн +10 с
+scheduler -> db : BEGIN\nSELECT истёкшие дедлайны FOR UPDATE SKIP LOCKED LIMIT 100
+db --> scheduler : notification 7f3, попытка 1
+scheduler -> db : уведомление ещё не DELIVERED:\nпопытка 1 = TIMEOUT, попытка 2 (sms),\nдедлайн +30 с, команда в outbox, старый дедлайн удалён\nCOMMIT
+relay -> db : команды из outbox, SKIP LOCKED
+relay -> kafka : delivery.sms.transactional, ключ попытки 7f3:sms
+kafka -> sms : команда
+sms -> smsA : статус по ключу 7f3:sms
+smsA --> sms : не найдено
+sms -> smsA : отправить
+smsA --> sms : 503, сообщение не принято
+note right of sms : явный отказ: можно сразу к провайдеру B.\nЕсли бы был таймаут без ответа, сначала\nспросили бы статус у A по его id
+sms -> smsB : отправить
+smsB --> sms : принято
+smsB -> client : SMS
+smsB -> receipts : вебхук DELIVRD
+receipts -> kafka : delivery.receipts.transactional
+kafka -> orchestrator : квитанция
+orchestrator -> db : попытка 2 и уведомление DELIVERED, дедлайн удалён
+note over orchestrator : позднее подтверждение push только пишется в историю,\nновых отправок нет
+@enduml

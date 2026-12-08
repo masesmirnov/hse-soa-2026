@@ -1,0 +1,56 @@
+@startuml option1-containers
+!include <C4/C4_Container>
+
+title Вариант 1. Kafka и оркестратор доставки с состоянием в PostgreSQL
+
+Person(client, "Клиент банка", "Мобильное приложение, телефон, почта")
+System_Ext(products, "Продуктовые сервисы", "Переводы, платежи, кредиты, акции")
+System_Ext(pushProviders, "Push-провайдеры", "FCM, APNs")
+System_Ext(smsProviders, "SMS-провайдеры", "Два агрегатора с разными тарифами")
+System_Ext(emailProvider, "Email-провайдер", "Сервис рассылок с HTTP API")
+
+System_Boundary(platform, "Notification Platform") {
+    Container(api, "Notification API", "Kotlin, Spring Boot", "Принимает уведомление, проверяет схему, требует source и Idempotency-Key, отвечает 202")
+    ContainerQueue(kafka, "Kafka", "Apache Kafka, RF=3, три площадки", "notifications.transactional / service / marketing, delivery.<канал>.transactional и .bulk, delivery.receipts.*, notifications.status")
+    Container(orchestrator, "Delivery Orchestrator", "Kotlin, Spring Boot", "Транзакционный и сервисный поток: машина состояний доставки, выбор канала. Отдельные экземпляры для кампаний пишут команды в .bulk без хранения состояния")
+    ContainerDb(deliveryDb, "Delivery DB", "PostgreSQL 19, Patroni, шарды по user_id", "Уведомления, попытки, дедлайны, outbox")
+    Container(relay, "Outbox Relay", "Kotlin", "Забирает команды из outbox через SKIP LOCKED и публикует их в Kafka")
+    Container(scheduler, "Failover Scheduler", "Kotlin", "Раз в 200 мс берёт истёкшие дедлайны через SKIP LOCKED и в той же транзакции создаёт попытку в следующем канале")
+    Container(preferences, "Preference Service", "Kotlin, Spring Boot", "Настройки и контакты пользователя: каналы, push-токены, телефон, email, отписки, тихие часы")
+    ContainerDb(preferencesDb, "Preferences DB", "PostgreSQL + Redis", "Настройки, контакты и их кэш")
+    Container(pushAdapter, "Push Adapter", "Kotlin, свои экземпляры на поток", "Отправка push: data-сообщения на Android, mutable-content на iOS")
+    Container(smsAdapter, "SMS Adapter", "Kotlin, свои экземпляры на поток", "Маршрутизация между SMS-провайдерами, circuit breaker на каждого")
+    Container(emailAdapter, "Email Adapter", "Kotlin", "Отправка писем")
+    Container(receipts, "Receipt Collector", "Kotlin", "Подтверждения показа из приложения и вебхуки провайдеров")
+    ContainerDb(analytics, "Delivery Analytics", "ClickHouse", "История попыток, статусы кампаний и архив 3 года для поддержки и отчётов")
+}
+
+Rel(products, api, "Отправить уведомление", "HTTPS/JSON")
+Rel(api, kafka, "Пишет в топик по типу", "acks=all")
+Rel(kafka, orchestrator, "Новые уведомления, квитанции")
+Rel(orchestrator, kafka, "Команды кампаний в .bulk", "acks=all")
+Rel(orchestrator, deliveryDb, "Одна транзакция: состояние, попытка, дедлайн, outbox", "SQL")
+Rel(orchestrator, preferences, "Настройки и контакты, таймаут 50 мс", "gRPC")
+Rel(preferences, preferencesDb, "Читает и пишет")
+Rel(relay, deliveryDb, "Неотправленные команды", "SKIP LOCKED")
+Rel(relay, kafka, "Команды каналам, статусы", "acks=all")
+Rel(scheduler, deliveryDb, "Истёкшие дедлайны, следующая попытка", "SKIP LOCKED")
+Rel(kafka, pushAdapter, "Команды push")
+Rel(kafka, smsAdapter, "Команды SMS")
+Rel(kafka, emailAdapter, "Команды email")
+Rel(pushAdapter, pushProviders, "Отправка", "HTTPS")
+Rel(smsAdapter, smsProviders, "Отправка", "HTTPS")
+Rel(emailAdapter, emailProvider, "Отправка", "HTTPS")
+Rel(pushAdapter, kafka, "Результат отправки")
+Rel(smsAdapter, kafka, "Результат отправки")
+Rel(emailAdapter, kafka, "Результат отправки")
+Rel(pushProviders, client, "Push")
+Rel(smsProviders, client, "SMS")
+Rel(emailProvider, client, "Письмо")
+Rel(client, receipts, "Push показан", "HTTPS")
+Rel(client, preferences, "Регистрирует push-токен", "HTTPS")
+Rel(smsProviders, receipts, "Отчёт о доставке", "Вебхук")
+Rel(receipts, kafka, "Квитанции")
+Rel(kafka, products, "Итоговый статус уведомления", "notifications.status")
+Rel(kafka, analytics, "Все события доставки", "Kafka Engine")
+@enduml

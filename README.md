@@ -5,3 +5,4 @@
 | 1 | Архитектура маркетплейса: C4, домены, сервис каталога | [hw1-marketplace-architecture](hw1-marketplace-architecture) |
 | 2 | API маркетплейса: OpenAPI, кодогенерация, CRUD, заказы, JWT | [hw2-marketplace-api](hw2-marketplace-api) |
 | 3 | Бронирование авиабилетов: gRPC, Redis Sentinel, retry, circuit breaker | [hw3-flight-booking](hw3-flight-booking) |
+| 4 | Требования и RFC: Notification Platform, гарантированная доставка с failover | [hw4-notification-platform](hw4-notification-platform) |

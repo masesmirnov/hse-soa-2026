@@ -1,0 +1,25 @@
+@startuml option2-failover
+title Вариант 2. Failover: push не подтвердился, уходит SMS
+
+participant "Temporal Server" as temporal
+participant "Delivery Worker" as worker
+participant "SMS-провайдер A" as smsA
+participant "SMS-провайдер B" as smsB
+participant "Receipt Collector" as receipts
+actor "Клиент" as client
+
+note over temporal, worker : push отправлен, workflow ждёт signal delivered, таймер 10 с
+temporal -> worker : таймер сработал
+worker -> smsA : activity: отправить SMS
+smsA --> worker : 503, сообщение не принято
+note right of worker : явный отказ: activity переходит к провайдеру B.\nПри таймауте без ответа сначала спрашивает\nстатус у A по его id
+worker -> smsB : отправить
+smsB --> worker : принято
+smsB -> client : SMS
+worker -> temporal : ждать signal delivered, таймер 30 с
+smsB -> receipts : вебхук DELIVRD
+receipts -> temporal : SignalWorkflow transfers:42 delivered
+temporal -> worker : signal
+worker -> temporal : workflow завершён, DELIVERED
+note over worker : если и SMS не подтвердилась, workflow отправляет email\nи завершается со статусом SENT_UNCONFIRMED
+@enduml

@@ -1,0 +1,54 @@
+@startuml option2-containers
+!include <C4/C4_Container>
+
+title Вариант 2. Durable workflow на Temporal
+
+Person(client, "Клиент банка", "Мобильное приложение, телефон, почта")
+System_Ext(products, "Продуктовые сервисы", "Переводы, платежи, кредиты, акции")
+System_Ext(pushProviders, "Push-провайдеры", "FCM, APNs")
+System_Ext(smsProviders, "SMS-провайдеры", "Два агрегатора")
+System_Ext(emailProvider, "Email-провайдер", "Сервис рассылок с HTTP API")
+
+System_Boundary(platform, "Notification Platform") {
+    Container(api, "Notification API", "Kotlin, Spring Boot", "Транзакционные и сервисные: запускает workflow с id = source:key, политика REJECT_DUPLICATE")
+    Container(campaigns, "Campaign Service", "Kotlin", "Кампании идут мимо Temporal: лимит скорости, команды в Kafka")
+    ContainerQueue(kafka, "Kafka", "Apache Kafka", "Массовый поток кампаний и статусы для источников")
+    Container(temporal, "Temporal Server", "Temporal, кластер на трёх площадках", "История workflow, таймеры, task queues transactional и service")
+    ContainerDb(temporalDb, "Temporal Persistence", "Cassandra, RF=3", "История событий workflow")
+    ContainerDb(temporalVisibility, "Temporal Visibility", "Elasticsearch", "Поиск workflow для UI и CLI")
+    Container(workers, "Delivery Workers", "Kotlin на Temporal Java SDK", "Workflow доставки и activities: настройки, push, SMS, email")
+    Container(preferences, "Preference Service", "Kotlin, Spring Boot", "Настройки и контакты пользователя")
+    ContainerDb(preferencesDb, "Preferences DB", "PostgreSQL + Redis", "Настройки, контакты и их кэш")
+    Container(bulkAdapters, "Bulk Adapters", "Kotlin", "Отправка кампаний из Kafka")
+    Container(receipts, "Receipt Collector", "Kotlin", "Подтверждения из приложения и вебхуки, signal в workflow")
+    ContainerDb(analytics, "Delivery Analytics", "ClickHouse", "История попыток, архив 3 года")
+}
+
+Rel(products, api, "Отправить уведомление", "HTTPS/JSON")
+Rel(products, campaigns, "Запустить рассылку", "HTTPS/JSON")
+Rel(api, temporal, "StartWorkflow", "gRPC")
+Rel(campaigns, kafka, "Команды кампаний")
+Rel(campaigns, preferences, "Отписки, согласия, тихие часы", "gRPC")
+Rel(kafka, bulkAdapters, "Команды кампаний")
+Rel(temporal, temporalDb, "События, таймеры")
+Rel(temporal, temporalVisibility, "Записи visibility")
+Rel(workers, temporal, "Забирают задачи, пишут результаты", "gRPC")
+Rel(workers, preferences, "Настройки и контакты", "gRPC")
+Rel(preferences, preferencesDb, "Читает и пишет")
+Rel(workers, pushProviders, "Отправка", "HTTPS")
+Rel(workers, smsProviders, "Отправка", "HTTPS")
+Rel(workers, emailProvider, "Отправка", "HTTPS")
+Rel(bulkAdapters, pushProviders, "Отправка кампаний", "HTTPS")
+Rel(bulkAdapters, smsProviders, "Отправка кампаний", "HTTPS")
+Rel(bulkAdapters, emailProvider, "Отправка кампаний", "HTTPS")
+Rel(pushProviders, client, "Push")
+Rel(smsProviders, client, "SMS")
+Rel(emailProvider, client, "Письмо")
+Rel(client, receipts, "Push показан", "HTTPS")
+Rel(client, preferences, "Регистрирует push-токен", "HTTPS")
+Rel(smsProviders, receipts, "Отчёт о доставке", "Вебхук")
+Rel(receipts, temporal, "SignalWorkflow delivered", "gRPC")
+Rel(workers, kafka, "Итоговый статус", "notifications.status")
+Rel(kafka, products, "Итоговый статус уведомления")
+Rel(workers, analytics, "События попыток")
+@enduml
