@@ -1,0 +1,5 @@
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+clickhouse-connect==1.14.0
+psycopg[binary]==3.3.9
+boto3==1.44.20
